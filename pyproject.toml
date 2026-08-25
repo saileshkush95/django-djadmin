@@ -1,13 +1,13 @@
 [project]
 name = "django-djadmin"
 dynamic = ["version"]
-description = "A clean, modern UI for the Django admin — dashboard, command palette and two-factor authentication."
+description = "A clean, modern UI for the Django admin — dashboard, command palette, date pickers, inline history and two-factor authentication."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Sandeep Kushwaha", email = "saileshkush95@gmail.com" }]
-keywords = ["django", "admin", "django-admin", "dashboard", "ui", "theme", "mfa", "2fa", "totp"]
+keywords = ["django", "admin", "django-admin", "dashboard", "ui", "theme", "datepicker", "mfa", "2fa", "totp"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Web Environment",

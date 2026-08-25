@@ -1,7 +1,8 @@
 # djadmin
 
 A clean, modern UI for the Django admin — plus the things the admin never
-shipped: a dashboard with real numbers, a command palette, and two-factor
+shipped: a dashboard with real numbers, a command palette, a date picker that
+fits on one row, change history beside the form, and two-factor
 authentication.
 
 djadmin does **not** reimplement the admin. It layers a new interface on top of
@@ -32,6 +33,16 @@ autocomplete, history, popups, `filter_horizontal`, date hierarchies.
 - Sticky-header tables, filter panel that remembers its state, removable filter
   chips, a floating bulk-action bar that appears on selection, badges, progress
   cells and identity cells for `list_display`.
+- Date filters are shortcut chips (Today, Last 7 days, This month…) plus a real
+  from/to range, instead of Django's five fixed links.
+
+**Forms**
+- One picker for dates and times, in place of Django's calendar popups: a
+  `DateField` opens a month calendar, a `DateTimeField` opens that calendar
+  next to a column of times. A datetime costs one row rather than the two rows,
+  four shortcut controls and timezone paragraph the admin renders.
+- An object's change history sits in a rail beside the form, filling the column
+  a change form otherwise leaves empty.
 
 **Authentication**
 - TOTP two-factor authentication (RFC 6238, implemented on the standard
