@@ -65,8 +65,52 @@ Icons are guessed from model names when you do not set them — a model called
 | `DASHBOARD_ANALYTICS` | `True` | Sparklines and the admin-activity chart |
 | `ANALYTICS_DAYS` | `30` | Days covered by the activity chart |
 | `TOASTS` | `True` | Messages as toasts rather than a banner |
+| `TOAST_POSITION` | `"top-right"` | Corner the toasts stack in — see below |
 | `CONFIRM_MODAL` | `True` | Delete confirmations in a dialog |
 | `STICKY_SUBMIT` | `True` | The save bar follows you down long forms |
+| `DATE_PICKER` | `True` | djadmin's compact picker instead of Django's calendar popups |
+| `FIRST_DAY_OF_WEEK` | `None` | `0` = Sunday … `6` = Saturday. `None` follows the active locale |
+| `HISTORY_PANEL` | `25` | Change entries shown beside a change form. `0` hides the rail |
+
+## Toasts
+
+`TOAST_POSITION` takes `top-right` (the default), `top-left`, `top-center`,
+`bottom-right`, `bottom-left` or `bottom-center`. Top positions sit clear of
+the sticky topbar, and the enter animation slides in from whichever edge the
+stack is pinned to. On a phone the stack is always one full-width column at
+the position's end of the screen. An unrecognised value falls back to
+`top-right`.
+
+## Dates and times
+
+`DATE_PICKER` swaps Django's `admin/js/calendar.js` and
+`admin/js/admin/DateTimeShortcuts.js` out of the admin date and time widgets'
+media and lets `djadmin/js/datepicker.js` handle them instead. One datetime
+then costs one row rather than the two rows, four shortcut controls and
+timezone paragraph Django renders:
+
+| Field | What opens |
+|---|---|
+| `DateField` | a month calendar |
+| `DateTimeField` | a month calendar next to a column of times |
+| `TimeField` | the times on their own |
+| A `DateFieldListFilter` on a changelist | shortcut chips plus a from/to range |
+
+Dates are read and written with the project's own `DATE_INPUT_FORMATS`, via
+the `strftime` / `strptime` helpers Django's `core.js` already puts on the
+page, so a non-ISO locale keeps working.
+
+Set `DATE_PICKER` to `False` to restore Django's calendar exactly as it was.
+
+## Change history
+
+A change page renders the object's `LogEntry` rows in a rail to the right of
+the form, where a change form otherwise leaves a column of empty space. There
+is no History button: the content it led to is already on the page. The
+`…/history/` URL still exists and still works, and the rail links to it once
+there are more entries than `HISTORY_PANEL` allows.
+
+Set `HISTORY_PANEL` to `0` to drop the rail. The button does not come back.
 
 ## Command palette
 

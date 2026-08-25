@@ -5,6 +5,9 @@
  *    3. App shell              8. Inlines
  *    4. Buttons & controls     9. Overlays, toasts, auth
  *    5. Dashboard             10. Responsive
+ *                             11. Charts
+ *                             12. Date picker
+ *                             13. Change-form history rail
  */
 
 /* ============================================================
@@ -1319,9 +1322,24 @@ body.dj-has-selection .dj-actions { transform: translate(-50%, 0); opacity: 1; p
 .dj-shortcuts-list dt { color: var(--dj-text-2); }
 .dj-shortcuts-list dd { margin: 0; display: flex; gap: 3px; }
 
+/* Position comes from DJADMIN["TOAST_POSITION"]; the enter animation slides in
+   from whichever edge the stack is pinned to. */
 .dj-toasts {
-  position: fixed; right: 16px; bottom: 16px; z-index: 140;
+  position: fixed; z-index: 140;
+  /* The default, and the fallback for an unrecognised TOAST_POSITION. Setting
+     both top and bottom would over-constrain an auto-height box and stretch
+     the stack down the whole viewport, so each rule below sets one and clears
+     the other. Top sits clear of the sticky topbar rather than under it. */
+  top: calc(var(--dj-topbar-h) + 12px); right: 16px;
   display: flex; flex-direction: column; gap: 8px; width: min(380px, calc(100vw - 32px));
+  --dj-toast-from: 16px;
+}
+.dj-toasts--bottom-right, .dj-toasts--bottom-left, .dj-toasts--bottom-center {
+  top: auto; bottom: 16px;
+}
+.dj-toasts--top-left, .dj-toasts--bottom-left { right: auto; left: 16px; --dj-toast-from: -16px; }
+.dj-toasts--top-center, .dj-toasts--bottom-center {
+  right: auto; left: 50%; transform: translateX(-50%); align-items: center; --dj-toast-from: 0;
 }
 .dj-toast {
   display: flex; align-items: flex-start; gap: 10px;
@@ -1331,8 +1349,16 @@ body.dj-has-selection .dj-actions { transform: translate(-50%, 0); opacity: 1; p
   box-shadow: var(--dj-shadow-lg); font-size: 13.5px;
   animation: dj-toast-in .2s cubic-bezier(.2, .8, .3, 1);
 }
-@keyframes dj-toast-in { from { opacity: 0; transform: translateX(16px); } }
-.dj-toast.is-leaving { opacity: 0; transform: translateX(16px); transition: opacity .2s ease, transform .2s ease; }
+@keyframes dj-toast-in { from { opacity: 0; transform: translateX(var(--dj-toast-from)); } }
+.dj-toast.is-leaving {
+  opacity: 0; transform: translateX(var(--dj-toast-from));
+  transition: opacity .2s ease, transform .2s ease;
+}
+/* A centred stack has no edge to slide from, so it fades down instead. */
+.dj-toasts--top-center .dj-toast { animation-name: dj-toast-drop; }
+.dj-toasts--bottom-center .dj-toast { animation-name: dj-toast-rise; }
+@keyframes dj-toast-drop { from { opacity: 0; transform: translateY(-12px); } }
+@keyframes dj-toast-rise { from { opacity: 0; transform: translateY(12px); } }
 .dj-toast-text { flex: 1; min-width: 0; }
 .dj-toast-close { border: 0; background: none; color: var(--dj-text-3); cursor: pointer; padding: 2px; line-height: 0; }
 .dj-toast-close:hover { color: var(--dj-text); }
@@ -1472,7 +1498,8 @@ body.dj-auth .dj-page-head { display: none; }
   .dj-actions-inner { flex-wrap: wrap; border-radius: var(--dj-radius-lg); }
   .dj-actions { left: 12px; right: 12px; bottom: 12px; transform: translateY(160%); }
   body.dj-has-selection .dj-actions { transform: none; }
-  .dj-toasts { left: 12px; right: 12px; width: auto; }
+  /* One phone-width column, wherever the desktop stack was pinned. */
+  .dj-toasts { left: 12px; right: 12px; width: auto; transform: none; --dj-toast-from: 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1628,3 +1655,170 @@ body.dj-auth .dj-page-head { display: none; }
 .dj-modal-body .dj-confirm-actions { justify-content: flex-end; margin-top: 20px; }
 .dj-modal-body .dj-alert:last-of-type { margin-bottom: 0; }
 .dj-modal-body .dj-confirm-summary { margin: 16px 0; }
+
+/* ============================================================
+   12. Date picker (replaces Django's calendar/clock popups)
+   ============================================================ */
+
+.dj fieldset.module { min-width: 0; }
+
+.dj-picker { position: relative; display: inline-flex; align-items: center; }
+.dj-picker > input { padding-right: 30px; }
+/* Wide enough for "31 December 2026" without being a full-width text field. */
+.dj .dj-picker .vDateField { width: 150px; max-width: none; }
+.dj .dj-picker .vTimeField { width: 112px; max-width: none; }
+.dj-picker-btn {
+  position: absolute; right: 1px; display: grid; place-items: center;
+  width: 30px; height: 32px; padding: 0; border: 0; background: none;
+  color: var(--dj-text-3); pointer-events: none;
+}
+.dj-picker.is-open > input { border-color: var(--dj-accent); box-shadow: 0 0 0 3px var(--dj-ring); }
+.dj-picker.is-open .dj-picker-btn { color: var(--dj-accent); }
+
+/* One row for a datetime, where Django stacks Date: / Time: over two. */
+.dj-datetime { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dj-tz-note {
+  flex-basis: 100%; color: var(--dj-text-3); font-size: 11.5px;
+}
+
+.dj-cal-pop {
+  position: fixed; z-index: 200; overflow: hidden;
+  border: 1px solid var(--dj-border); border-radius: var(--dj-radius-lg);
+  background: var(--dj-surface); box-shadow: var(--dj-shadow-lg);
+  font-size: 13px; animation: dj-cal-in .12s ease;
+}
+@keyframes dj-cal-in { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .dj-cal-pop { animation: none; } }
+
+.dj-cal-body { display: flex; align-items: stretch; }
+/* The month is its own block: dropping the header and the grid straight into
+   the flex body would sit them side by side. */
+.dj-cal-month { display: block; }
+.dj-cal-pop--datetime .dj-cal-month { border-right: 1px solid var(--dj-border); }
+
+.dj-cal-head {
+  display: flex; align-items: center; gap: 4px; padding: 10px 10px 6px;
+}
+.dj-cal-nav {
+  display: grid; place-items: center; width: 26px; height: 26px; flex: none; padding: 0;
+  border: 1px solid var(--dj-border); border-radius: var(--dj-radius-sm);
+  background: var(--dj-surface); color: var(--dj-text-2); cursor: pointer;
+}
+.dj-cal-nav:hover { border-color: var(--dj-border-strong); color: var(--dj-text); }
+/* The sprite has no chevron-left, so the previous arrow is the next one flipped. */
+.dj-cal-nav--prev svg { transform: rotate(180deg); }
+.dj-cal-nav--next { margin-left: auto; }
+.dj .dj-cal-select {
+  height: 28px; min-height: 28px; max-width: none; width: auto; flex: 1 1 auto;
+  padding: 0 4px; font-size: 12.5px; font-weight: 600;
+}
+
+.dj-cal-grid {
+  display: grid; grid-template-columns: repeat(7, 32px); gap: 2px; padding: 0 10px 10px;
+}
+.dj-cal-dow {
+  display: grid; place-items: center; height: 22px;
+  color: var(--dj-text-3); font-size: 10.5px; font-weight: 600; text-transform: uppercase;
+}
+.dj-cal-day {
+  display: grid; place-items: center; height: 30px; padding: 0;
+  border: 0; border-radius: var(--dj-radius-sm);
+  background: none; color: var(--dj-text);
+  font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.dj-cal-day:hover { background: var(--dj-surface-3); }
+.dj-cal-day.is-muted { color: var(--dj-text-3); }
+.dj-cal-day.is-today { font-weight: 700; color: var(--dj-accent); }
+.dj-cal-day.is-in-range { background: var(--dj-accent-soft); border-radius: 0; }
+.dj-cal-day.is-range-start { border-radius: var(--dj-radius-sm) 0 0 var(--dj-radius-sm); }
+.dj-cal-day.is-range-end { border-radius: 0 var(--dj-radius-sm) var(--dj-radius-sm) 0; }
+.dj-cal-day.is-selected {
+  background: var(--dj-accent); color: var(--dj-accent-fg); font-weight: 600;
+}
+.dj-cal-day.is-selected:hover { background: color-mix(in srgb, var(--dj-accent) 88%, #000); }
+
+.dj-cal-timecol { display: flex; }
+.dj-cal-times {
+  display: grid; gap: 2px; align-content: start;
+  width: 104px; max-height: 268px; padding: 10px 8px; overflow-y: auto;
+  scrollbar-width: thin;
+}
+.dj-cal-pop--time .dj-cal-times { max-height: 240px; }
+.dj-cal-time {
+  padding: 5px 8px; border: 0; border-radius: var(--dj-radius-sm);
+  background: none; color: var(--dj-text-2);
+  font: inherit; font-size: 12.5px; text-align: left; cursor: pointer;
+}
+.dj-cal-time:hover { background: var(--dj-surface-3); color: var(--dj-text); }
+.dj-cal-time.is-selected { background: var(--dj-accent); color: var(--dj-accent-fg); font-weight: 600; }
+
+.dj-cal-note {
+  margin: 0; padding: 7px 12px; border-top: 1px solid var(--dj-border);
+  background: var(--dj-surface-2); color: var(--dj-text-3); font-size: 11.5px;
+}
+.dj-cal-foot {
+  display: flex; align-items: center; gap: 6px; justify-content: flex-end;
+  padding: 8px 10px; border-top: 1px solid var(--dj-border); background: var(--dj-surface-2);
+}
+.dj-cal-action {
+  height: 28px; padding: 0 11px; border: 1px solid var(--dj-border);
+  border-radius: var(--dj-radius-sm); background: var(--dj-surface); color: var(--dj-text-2);
+  font: inherit; font-size: 12.5px; font-weight: 550; cursor: pointer;
+}
+.dj-cal-action:hover { border-color: var(--dj-border-strong); color: var(--dj-text); }
+.dj-cal-action--primary {
+  margin-left: auto; border-color: transparent;
+  background: var(--dj-accent); color: var(--dj-accent-fg);
+}
+.dj-cal-action--primary:hover { background: color-mix(in srgb, var(--dj-accent) 88%, #000); }
+
+/* Date range filter -------------------------------------------------- */
+
+.dj-daterange { padding: 2px 8px 10px; }
+.dj-daterange-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.dj-daterange-chips .dj-chip {
+  padding: 4px 9px; background: var(--dj-surface-3); color: var(--dj-text-2); font-weight: 500;
+}
+.dj-daterange-chips .dj-chip:hover { background: var(--dj-surface); box-shadow: inset 0 0 0 1px var(--dj-border-strong); }
+.dj-daterange-chips .dj-chip.is-on { background: var(--dj-accent); color: var(--dj-accent-fg); font-weight: 600; }
+.dj-daterange-form {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px;
+  margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--dj-border);
+}
+/* The filter panel is 250px wide, so both bounds have to share one row. */
+.dj-daterange-form .dj-picker { flex: 1 1 0; min-width: 0; }
+.dj .dj-daterange-form .vDateField {
+  width: 100%; min-width: 0; min-height: 30px; height: 30px;
+  padding-right: 24px; font-size: 12.5px;
+}
+.dj-daterange-form .dj-picker-btn { width: 24px; height: 28px; }
+.dj-daterange-sep { flex: none; color: var(--dj-text-3); font-size: 12px; }
+.dj-daterange-apply { height: 30px; padding: 0 12px; font-size: 12.5px; flex: 1 0 100%; }
+
+/* ============================================================
+   13. Change-form history rail
+   ============================================================ */
+
+.dj-form-page--with-history {
+  display: grid; gap: var(--dj-gap); align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 1360px;
+}
+.dj-form-page--with-history > form { min-width: 0; }
+.dj-history-rail > .dj-card { overflow: hidden; }
+.dj-history-rail .dj-card-head h2 { display: flex; align-items: center; gap: 7px; }
+.dj-history-rail .dj-history { max-height: min(60vh, 620px); overflow-y: auto; scrollbar-width: thin; }
+.dj-history-item--added .dj-history-dot { background: var(--dj-success); }
+.dj-history-item--deleted .dj-history-dot { background: var(--dj-danger); }
+.dj-history-more {
+  display: block; padding: 10px 14px; border-top: 1px solid var(--dj-border);
+  color: var(--dj-text-2); font-size: 12.5px;
+}
+.dj-history-more:hover { background: var(--dj-surface-2); color: var(--dj-accent); text-decoration: none; }
+
+@media (min-width: 1180px) {
+  /* Above this the change form leaves a column of empty space to its right —
+     which is exactly where the history belongs. Below it, the rail stacks. */
+  .dj-form-page--with-history { grid-template-columns: minmax(0, 1fr) 320px; }
+  .dj-history-rail { position: sticky; top: calc(var(--dj-topbar-h) + 14px); }
+}

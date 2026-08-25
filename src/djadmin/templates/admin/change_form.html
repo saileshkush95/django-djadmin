@@ -32,7 +32,8 @@
 {% endblock %}
 
 {% block content %}
-<div id="content-main" class="dj-form-page">
+{% if change and not is_popup %}{% dj_object_history as dj_history %}{% endif %}
+<div id="content-main" class="dj-form-page{% if dj_history %} dj-form-page--with-history{% endif %}">
 <form {% if has_file_field %}enctype="multipart/form-data" {% endif %}{% if form_url %}action="{{ form_url }}" {% endif %}method="post" id="{{ opts.model_name }}_form" class="dj-form" novalidate>{% csrf_token %}{% block form_top %}{% endblock %}
 <div>
 {% if action_form and not is_popup %}
@@ -80,5 +81,6 @@
 {% prepopulated_fields_js %}
 </div>
 </form>
+{% if dj_history %}{% include "djadmin/history_panel.html" %}{% endif %}
 </div>
 {% endblock %}

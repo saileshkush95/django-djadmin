@@ -215,7 +215,7 @@ class OrderAdmin(djadmin.ModelAdmin):
     dashboard_order = 1
     help_text = "Orders flow pending → paid → shipped → delivered."
     list_display = ("reference", "customer", "status_badge", "items_display", "total_display", "created_at")
-    list_filter = ("status", "created_at")
+    list_filter = ("status", "created_at", "shipped_at")
     search_fields = ("reference", "customer__first_name", "customer__last_name", "customer__email")
     autocomplete_fields = ("customer",)
     date_hierarchy = "created_at"

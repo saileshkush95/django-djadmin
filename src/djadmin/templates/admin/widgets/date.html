@@ -1,0 +1,9 @@
+{% load i18n djadmin %}{% comment %}
+  A plain date input with one popover, replacing Django's "Today" link plus
+  calendar icon plus popup table. The button is decorative: clicking the input
+  opens the same picker, so it stays out of the tab order.
+{% endcomment %}
+<span class="dj-picker" data-dj-picker="date">
+  {% include "django/forms/widgets/input.html" %}
+  <button type="button" class="dj-picker-btn" tabindex="-1" aria-hidden="true">{% dj_icon "calendar" "dj-icon dj-icon--sm" %}</button>
+</span>

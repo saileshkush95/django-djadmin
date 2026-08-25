@@ -200,7 +200,8 @@
     window.djadminToast = function (text, level) {
       var toast = doc.createElement("div");
       toast.className = "dj-toast dj-toast--" + (level || "info");
-      toast.innerHTML = '<span class="dj-toast-icon">' + icon(level === "error" ? "alert" : "check") + "</span>" +
+      var glyph = (level === "error" || level === "warning") ? "alert" : "check";
+      toast.innerHTML = '<span class="dj-toast-icon">' + icon(glyph) + "</span>" +
         '<span class="dj-toast-text">' + escapeHtml(text) + "</span>" +
         '<button type="button" class="dj-toast-close" aria-label="Close">' + icon("x", "dj-icon--xs") + "</button>";
       host.appendChild(toast);

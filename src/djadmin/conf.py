@@ -26,9 +26,21 @@ DEFAULTS = {
     "DASHBOARD_ANALYTICS": True,
     "ANALYTICS_DAYS": 30,
     "TOASTS": True,
+    #: Where toasts stack: top-right | top-left | top-center |
+    #: bottom-right | bottom-left | bottom-center.
+    "TOAST_POSITION": "top-right",
     #: Show delete confirmations in a dialog instead of a separate page.
     "CONFIRM_MODAL": True,
     "STICKY_SUBMIT": True,
+    #: Replace Django's calendar/clock popups with djadmin's compact picker.
+    #: Turning this off restores ``admin/js/calendar.js`` on date fields.
+    "DATE_PICKER": True,
+    #: 0 = Sunday … 6 = Saturday. None follows the active locale's
+    #: ``FIRST_DAY_OF_WEEK`` format, which is what Django's own calendar uses.
+    "FIRST_DAY_OF_WEEK": None,
+    #: Show an object's change history on its change page instead of only on
+    #: the separate history page. 0 hides the panel; the history page stays.
+    "HISTORY_PANEL": 25,
     # Navigation
     "APP_ICONS": {},  # {"shop": "cart"}
     "MODEL_ICONS": {},  # {"shop.product": "box"}

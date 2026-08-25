@@ -1,0 +1,5 @@
+{% load i18n djadmin %}
+<span class="dj-picker" data-dj-picker="time">
+  {% include "django/forms/widgets/input.html" %}
+  <button type="button" class="dj-picker-btn" tabindex="-1" aria-hidden="true">{% dj_icon "clock" "dj-icon dj-icon--sm" %}</button>
+</span>

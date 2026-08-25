@@ -2,7 +2,8 @@
 [dir="rtl"] .dj-sidebar { border-right: 0; border-left: 1px solid var(--dj-border); }
 [dir="rtl"] .is-sidebar-collapsed .dj-sidebar { transform: translateX(100%); }
 [dir="rtl"] .dj-menu { right: auto; left: 0; }
-[dir="rtl"] .dj-toasts { right: auto; left: 16px; }
+[dir="rtl"] .dj-toasts--top-right, [dir="rtl"] .dj-toasts--bottom-right { right: auto; left: 16px; }
+[dir="rtl"] .dj-toasts--top-left, [dir="rtl"] .dj-toasts--bottom-left { left: auto; right: 16px; }
 [dir="rtl"] .dj-toast { border-left: 1px solid var(--dj-border); border-right: 3px solid var(--dj-text-3); }
 [dir="rtl"] .dj-nav-group-toggle { transform: rotate(90deg); }
 [dir="rtl"] .dj-nav-group.is-open .dj-nav-group-toggle { transform: rotate(0); }

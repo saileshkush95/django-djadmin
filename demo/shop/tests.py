@@ -3,10 +3,13 @@
 Run with:  uv run demo/manage.py test shop
 """
 
+import html
+import re
+from datetime import datetime
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -243,3 +246,215 @@ class TrendTests(TestCase):
         self.assertEqual(trend["recent"], 3)
         self.assertEqual(trend["percent"], 200)  # 3 vs 1
         self.assertTrue(trend["up"])
+
+
+class DatePickerTests(TestCase):
+    """Django's calendar popups are replaced, not decorated."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.user = User.objects.create_superuser("dp", "dp@example.com", "pw-for-tests")
+        cls.category = Category.objects.create(name="Tea", slug="tea")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_djangos_calendar_scripts_are_gone(self):
+        response = self.client.get(reverse("admin:shop_category_change", args=[self.category.pk]))
+        body = response.content.decode()
+        self.assertNotIn("admin/js/calendar.js", body)
+        self.assertNotIn("DateTimeShortcuts.js", body)
+        self.assertIn("djadmin/js/datepicker.js", body)
+
+    def test_datetime_renders_as_one_row(self):
+        response = self.client.get(reverse("admin:shop_category_change", args=[self.category.pk]))
+        body = response.content.decode()
+        # One wrapper for both halves, and no <br> stacking Date: over Time:.
+        self.assertIn('data-dj-picker="datetime"', body)
+        self.assertIn("dj-picker--date", body)
+        self.assertIn("dj-picker--time", body)
+        self.assertNotIn('<p class="datetime">', body)
+
+    def test_the_two_inputs_still_post_normally(self):
+        """The markup changed; the field names Django reads did not."""
+        url = reverse("admin:shop_category_change", args=[self.category.pk])
+        response = self.client.post(
+            url,
+            {"name": "Tea", "slug": "tea", "description": "", "is_active": "on",
+             "created_at_0": "2026-03-04", "created_at_1": "09:30:00"},
+            follow=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.category.refresh_from_db()
+        self.assertEqual(self.category.created_at.date().isoformat(), "2026-03-04")
+
+
+class DateRangeFilterTests(TestCase):
+    """The date filter is shortcut chips plus a real from/to range."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.user = User.objects.create_superuser("dr", "dr@example.com", "pw-for-tests")
+        cls.customer = Customer.objects.create(
+            first_name="Ada", last_name="Okafor", email="ada@example.com"
+        )
+        for day, reference in ((1, "A"), (10, "B"), (20, "C")):
+            Order.objects.create(
+                reference=reference,
+                customer=cls.customer,
+                created_at=timezone.make_aware(datetime(2026, 6, day, 12, 0)),
+            )
+        cls.url = reverse("admin:shop_order_changelist")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_chips_replace_djangos_five_links(self):
+        body = self.client.get(self.url).content.decode()
+        self.assertIn("dj-daterange", body)
+        self.assertIn("Last 7 days", body)
+        self.assertIn("Last month", body)
+        # Django's own wording for the same filter.
+        self.assertNotIn("Past 7 days", body)
+
+    def test_a_shortcut_link_filters_without_javascript(self):
+        """Each chip is a plain <a href> carrying the two filter parameters."""
+        body = self.client.get(self.url).content.decode()
+        hrefs = re.findall(r'<a href="([^"]*)" class="dj-chip', body)
+        ranges = [href for href in hrefs if "created_at__gte" in href]
+        self.assertTrue(ranges, "no shortcut carried a range")
+
+        applied = self.client.get(self.url + html.unescape(ranges[0]))
+        self.assertEqual(applied.status_code, 200)
+        self.assertNotIn("e=1", applied.request["QUERY_STRING"])
+
+    def test_a_range_selects_the_right_rows(self):
+        applied = self.client.get(
+            self.url, {"created_at__gte": "2026-06-05", "created_at__lt": "2026-06-15"}
+        )
+        self.assertEqual([o.reference for o in applied.context["cl"].result_list], ["B"])
+
+    def test_the_visible_upper_bound_is_inclusive(self):
+        """__lt is exclusive, so the field shows the day before it."""
+        response = self.client.get(
+            self.url, {"created_at__gte": "2026-06-01", "created_at__lt": "2026-06-21"}
+        )
+        body = response.content.decode()
+        self.assertIn('data-dj-range="to" value="2026-06-20"', body)
+        self.assertIn('data-dj-range-param="lt" value="2026-06-21"', body)
+
+    def test_other_filters_survive_a_range(self):
+        response = self.client.get(
+            self.url, {"status__exact": "pending", "created_at__gte": "2026-06-05", "created_at__lt": "2026-06-15"}
+        )
+        self.assertEqual(response.status_code, 200)
+        body = response.content.decode()
+        # The chips rebuild the URL, so they must carry the status through.
+        self.assertIn("status__exact=pending", body)
+
+
+class HistoryPanelTests(TestCase):
+    """History lives on the change page, not behind a button to another one."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.user = User.objects.create_superuser("hp", "hp@example.com", "pw-for-tests")
+        cls.category = Category.objects.create(name="Cocoa", slug="cocoa")
+        cls.url = reverse("admin:shop_category_change", args=[cls.category.pk])
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_the_rail_replaces_the_history_button(self):
+        body = self.client.get(self.url).content.decode()
+        self.assertIn("dj-history-rail", body)
+        self.assertNotIn("historylink", body)
+
+    def test_a_saved_change_shows_up_in_the_rail(self):
+        self.client.post(
+            self.url,
+            {"name": "Cocoa beans", "slug": "cocoa", "description": "", "is_active": "on",
+             "created_at_0": "2026-01-01", "created_at_1": "10:00:00"},
+            follow=True,
+        )
+        body = self.client.get(self.url).content.decode()
+        self.assertIn("dj-history-item", body)
+        self.assertIn("Changed Name", body)
+
+    def test_the_separate_history_page_still_works(self):
+        response = self.client.get(reverse("admin:shop_category_history", args=[self.category.pk]))
+        self.assertEqual(response.status_code, 200)
+
+    def test_an_add_form_has_no_rail(self):
+        body = self.client.get(reverse("admin:shop_category_add")).content.decode()
+        self.assertNotIn("dj-history-rail", body)
+
+
+class NullableDateFilterTests(TestCase):
+    """A nullable date field keeps Django's No date / Has date choices."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.user = User.objects.create_superuser("nd", "nd@example.com", "pw-for-tests")
+        cls.customer = Customer.objects.create(
+            first_name="Ada", last_name="Okafor", email="ada@example.com"
+        )
+        Order.objects.create(reference="A", customer=cls.customer)
+        Order.objects.create(
+            reference="B",
+            customer=cls.customer,
+            shipped_at=timezone.make_aware(datetime(2026, 6, 10, 12, 0)),
+        )
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_no_date_and_has_date_survive_as_chips(self):
+        body = self.client.get(reverse("admin:shop_order_changelist")).content.decode()
+        self.assertIn("No date", body)
+        self.assertIn("Has date", body)
+
+    def test_has_date_filters(self):
+        response = self.client.get(
+            reverse("admin:shop_order_changelist"), {"shipped_at__isnull": "False"}
+        )
+        self.assertEqual([o.reference for o in response.context["cl"].result_list], ["B"])
+
+
+class AssetVersioningTests(TestCase):
+    """djadmin's own CSS and JS must not survive an upgrade in a cache."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.user = User.objects.create_superuser("av", "av@example.com", "pw-for-tests")
+
+    def test_every_djadmin_asset_is_stamped(self):
+        self.client.force_login(self.user)
+        body = self.client.get(reverse("admin:index")).content.decode()
+        for asset in ("djadmin/css/djadmin.css", "djadmin/js/theme.js",
+                      "djadmin/js/djadmin.js", "djadmin/js/datepicker.js"):
+            self.assertRegex(body, re.escape(asset) + r"\?v=\w+")
+
+
+class ToastPositionTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.user = User.objects.create_superuser("tp", "tp@example.com", "pw-for-tests")
+
+    def setUp(self):
+        self.client.force_login(self.user)
+
+    def test_default_is_the_top_right(self):
+        body = self.client.get(reverse("admin:index")).content.decode()
+        self.assertIn("dj-toasts--top-right", body)
+
+    @override_settings(DJADMIN={"TOAST_POSITION": "bottom-left"})
+    def test_the_position_is_configurable(self):
+        body = self.client.get(reverse("admin:index")).content.decode()
+        self.assertIn("dj-toasts--bottom-left", body)

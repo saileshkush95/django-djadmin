@@ -7,11 +7,11 @@
 <title>{% block title %}{% endblock %}</title>
 <meta name="color-scheme" content="light dark">
 {% block responsive %}<meta name="viewport" content="width=device-width, initial-scale=1">{% endblock %}
-<link rel="stylesheet" href="{% block stylesheet %}{% static "djadmin/css/djadmin.css" %}{% endblock %}">
+<link rel="stylesheet" href="{% block stylesheet %}{% dj_static "djadmin/css/djadmin.css" %}{% endblock %}">
 <style>:root{--dj-accent:{{ dj.ACCENT }};--dj-accent-fg:{{ dj.ACCENT_FG }};}</style>
-{% block dark-mode-vars %}<script src="{% static "djadmin/js/theme.js" %}"></script>{% endblock %}
+{% block dark-mode-vars %}<script src="{% dj_static "djadmin/js/theme.js" %}"></script>{% endblock %}
 {% block extrastyle %}{% endblock %}
-{% if LANGUAGE_BIDI %}<link rel="stylesheet" href="{% block stylesheet_rtl %}{% static "djadmin/css/djadmin-rtl.css" %}{% endblock %}">{% endif %}
+{% if LANGUAGE_BIDI %}<link rel="stylesheet" href="{% block stylesheet_rtl %}{% dj_static "djadmin/css/djadmin-rtl.css" %}{% endblock %}">{% endif %}
 {% block extrahead %}{% endblock %}
 {% block blockbots %}<meta name="robots" content="NONE,NOARCHIVE">{% endblock %}
 </head>
@@ -185,7 +185,7 @@
 {% endif %}
 
 {% block messages %}
-  <div class="dj-toasts" id="dj-toasts" role="status" aria-live="polite">
+  <div class="dj-toasts dj-toasts--{{ dj.TOAST_POSITION }}" id="dj-toasts" role="status" aria-live="polite">
     {% if messages %}{% for message in messages %}
       <div class="dj-toast dj-toast--{{ message.level_tag|default:'info' }} messagelist{% if message.tags %} {{ message.tags }}{% endif %}">
         <span class="dj-toast-icon">{% if message.level_tag == 'error' %}{% dj_icon "alert" "dj-icon dj-icon--sm" %}{% elif message.level_tag == 'warning' %}{% dj_icon "alert" "dj-icon dj-icon--sm" %}{% else %}{% dj_icon "check" "dj-icon dj-icon--sm" %}{% endif %}</span>
@@ -202,7 +202,8 @@
   {% if dj.CONFIRM_MODAL %}{% include "djadmin/confirm_modal.html" %}{% endif %}
 {% endif %}
 
-<script src="{% static "djadmin/js/djadmin.js" %}" defer></script>
+<script src="{% dj_static "djadmin/js/djadmin.js" %}" defer></script>
+{% block datepicker %}<script src="{% dj_static "djadmin/js/datepicker.js" %}" data-first-day="{% dj_first_day_of_week %}" defer></script>{% endblock %}
 {% block extrabody %}{% endblock extrabody %}
 </body>
 </html>

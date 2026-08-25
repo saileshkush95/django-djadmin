@@ -18,6 +18,14 @@ class DjadminConfig(AppConfig):
     #: They remain reachable at their admin URLs for staff who need them.
     hide_from_nav = True
 
+    def ready(self):
+        from .conf import get_config
+
+        if get_config()["DATE_PICKER"]:
+            from .widgets import patch_admin_widgets
+
+            patch_admin_widgets()
+
 
 class DjadminAdminConfig(admin_apps.AdminConfig):
     """Drop-in replacement for ``"django.contrib.admin"`` in INSTALLED_APPS.
